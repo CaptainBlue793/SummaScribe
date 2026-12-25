@@ -1,69 +1,94 @@
+<div align="center">
+
+<img src="Images/logo.svg" width="96" alt="SummaScribe logo">
+
 # SummaScribe
 
-A document studio for turning PDFs, text files, and pasted notes into readable summaries. The default extractive mode works immediately, with no model download or API key. Optional local AI uses the original LaMini model and automatically selects CUDA when available.
+**Turn a long document into a short summary, and see which page each sentence came from.**
 
-## What's inside
+<a href="#install"><b>Get Started</b></a>
 
-- In-memory PDF extraction, encrypted-PDF password support, UTF-8 text uploads, and pasted notes.
-- Page-range selection and original text inspection alongside the digest.
-- Extractive summaries built with TF-IDF relevance and redundancy reduction. Selected sentences retain their page references and source order.
-- Optional lazy-loaded, cached local T5 inference. Long inputs are split by token count and hierarchically summarized instead of silently truncated.
-- A GPU lock for shared inference, progress updates, useful validation messages, and session-persistent results.
-- Markdown and JSON exports, including evidence or intermediate AI section summaries.
+<sub>Free, no API key · Works without a model download · Optional AI on your own computer · <a href="docs/guide.md">Guide</a></sub>
 
-## Run locally with starGPU
+</div>
 
-From this directory in PowerShell:
+<p align="center">
+  <img src="Images/screenshot.png" width="880" alt="SummaScribe with its sample document: a four-sentence summary, and counts showing 109 words reduced to 49">
+</p>
 
-```powershell
-conda activate starGPU
+## What's Inside
+
+SummaScribe reads PDFs, text files and pasted notes. It has two ways to summarise them:
+
+| | Extractive (Default) | Local AI (Optional) |
+|---|---|---|
+| **What it does** | Picks the most important sentences, word for word | Rewrites the text in new words |
+| **Page references** | Yes, for every sentence | No |
+| **Can it get facts wrong?** | It only quotes, but can leave things out | Yes, so check it against the original |
+| **What it needs** | Nothing extra | A one-time model download |
+
+- **Reads the whole document.** Long text is handled in sections, never silently cut off.
+- **Lets you choose pages.** Summarise a page range, and check it against the original text.
+- **Opens locked PDFs** if you enter the password.
+- **Exports the summary** as Markdown or JSON, with its sources.
+
+## Install
+
+You need Python 3.12. Then run:
+
+```bash
+git clone https://github.com/CaptainBlue793/SummaScribe.git
+cd SummaScribe
 python -m pip install -r requirements.txt
-python -m streamlit run Summascribe.py --server.port 8502
+python -m streamlit run Summascribe.py  # opens SummaScribe at http://localhost:8501
 ```
 
-Alternatively, `./run.ps1` uses `conda run -n starGPU`. Open http://localhost:8502. Extractive mode needs neither PyTorch nor model weights. The theme is configured in `.streamlit/config.toml`.
+### Add Local AI
 
-## Enable local AI
+This step is optional. It installs PyTorch and downloads the
+[LaMini-Flan-T5](https://huggingface.co/MBZUAI/LaMini-Flan-T5-248M) model once:
 
-Keep your existing CUDA-enabled PyTorch in starGPU. Install the optional requirements and download weights once:
-
-```powershell
-conda activate starGPU
+```bash
 python -m pip install -r requirements-ai.txt
 python download_model.py
 ```
 
-The downloader writes the model to `Lamini-1/` and its download cache to `models/`, both ignored by Git. If this checkout already contains `Lamini-1/`, you can skip the download. Use **Local AI** in the sidebar and select Auto, CPU, or CUDA.
+Then choose **Local AI** in the sidebar. It uses an NVIDIA graphics card if PyTorch can find one, and
+the processor otherwise. To use a different model, see [the guide](docs/guide.md#enable-local-ai).
 
-To use another compatible local sequence-to-sequence model:
+## Your First Summary
 
-```powershell
-$env:SUMMASCRIBE_MODEL = 'C:\path\to\local-model'
-python -m streamlit run Summascribe.py --server.port 8502
-```
+1. Click **Try a sample document**, or upload your own.
+2. Choose the number of sentences in the sidebar.
+3. Click **Create summary**. **Evidence & sections** shows the page each sentence came from.
 
-Model resolution uses `SUMMASCRIBE_MODEL`, then this repository's `Lamini-1/`, then the existing Hugging Face cache for `MBZUAI/LaMini-Flan-T5-248M`. Runtime loading uses `local_files_only=True`; a document request never downloads weights. `.env.example` documents the variable; the app does not automatically read `.env` files.
+## How It Works
 
-The original [LaMini-Flan-T5-248M model](https://huggingface.co/MBZUAI/LaMini-Flan-T5-248M) uses CC BY-NC 4.0. Check its model card when choosing weights for a commercial deployment. The app itself does not impose a model license on extractive mode.
+<p align="center">
+  <img src="Images/diagrams/01-overview.svg" alt="How SummaScribe works: it reads the text of your document and keeps the page numbers; the extractive method scores sentences with TF-IDF and picks the best without repeats; the local AI method cuts the text into pieces of up to 512 tokens, which LaMini-Flan-T5 rewrites and combines; the digest can be downloaded as Markdown or JSON">
+</p>
 
-## Limits and interpretation
+<p align="center"><sub>🟦 your document · 🟨 your choice · 🟩 processing · 🟪 uses an AI model · 🟥 interface · 🟧 files you download</sub></p>
 
-Uploads are limited to 20 MB and 500 PDF pages; extracted/pasted text to 300,000 characters. Very complex PDF content streams are rejected before extraction. Scanned PDFs need OCR; this app does not perform OCR. A document exceeding the extracted-text limit must be split before upload.
+1. **Read.** SummaScribe takes the text out of your document and remembers the page numbers.
+2. **Summarise.** The extractive method scores each sentence by how well it represents the whole
+   document, and avoids picking two that say the same thing. Local AI summarises each section, then
+   summarises those summaries.
+3. **Check.** The summary, its sources and the original text each have their own tab.
 
-Extractive mode selects original text rather than rewriting it, with up to 30 selected segments in the engine (20 in the interface). Long unpunctuated passages are split into bounded segments. References correspond to PDF page numbers; pasted text has page 1. Duplicate sentences are removed.
+### Built With
 
-AI inputs stay within the tokenizer's input limit, capped at 512 tokens including the instruction and special tokens. Every input chunk is summarized; intermediate results are repeatedly compressed to fit the final pass. The output slider is a maximum token budget, not a guaranteed length. AI rewrites can be inaccurate and do not have sentence-level source citations. If a model fails to compress, the app reports it instead of discarding the remaining input.
+Python, scikit-learn, pypdf and Streamlit, plus PyTorch and Transformers for Local AI, with 14 tests.
+[The guide](docs/guide.md) covers the settings, the limits and how to run the tests.
 
-Document text remains in memory and the browser's app session; it is not written to `data/` or logged. Processing happens on the app host: when you run locally, that is your machine; a hosted deployment processes documents on its server. Exports include document text and should be handled as you would the original document. Results stay associated with the last submitted document and settings.
+## Privacy
 
-## Files and checks
+- Documents are processed in memory by the computer running the app, and are not saved to disk.
+- Local AI runs on that same computer. Nothing is downloaded or sent out while you summarise.
+- Exported files contain text from your document.
 
-`Summascribe.py` is the Streamlit interface; `summarization.py` is the extraction/summarization engine; `download_model.py` handles explicit model setup. The old LangChain dependency and overlapping character-chunk concatenation are removed. Legacy visual assets and the root `config.toml` remain unused by the new interface.
+## Good To Know
 
-```powershell
-python -m pip install pytest
-python -m pytest tests -q
-python smoke_ai.py
-```
-
-Tests cover PDF extraction/passwords, malformed sources, evidence integrity, token coverage, compression failure, and app interaction. `smoke_ai.py` separately validates real local-model inference; it needs the optional dependencies and weights.
+- Scanned PDFs don't work, because SummaScribe can't read text inside images.
+- Files can be up to 20 MB, 500 pages and 300,000 characters.
+- The LaMini model has a non-commercial licence (CC BY-NC 4.0).

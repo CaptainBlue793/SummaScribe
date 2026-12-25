@@ -1,0 +1,27 @@
+%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 40, "padding": 10}}}%%
+flowchart LR
+    SRC(["{icon:tabler:file-text}<b>Your document</b><br/>PDF, text<br/>or notes"]) --> READ["{icon:tabler:book}<b>Read the text</b><br/>pypdf<br/>keeps page numbers"]
+    READ --> Q{"Which<br/>method?"}
+    subgraph EX["Extractive · the default"]
+        direction LR
+        SCORE["{icon:tabler:list-numbers}<b>Score sentences</b><br/>TF-IDF"] --> PICK["{icon:tabler:checks}<b>Pick the best</b><br/>skip repeats"]
+    end
+    subgraph AI["Local AI · optional"]
+        direction LR
+        CUT["{icon:tabler:scissors}<b>Cut to fit</b><br/>512 tokens<br/>at a time"] --> T5["{icon:devicon:huggingface}<b>Rewrite, combine</b><br/>LaMini-Flan-T5"]
+    end
+    Q -->|Extractive| SCORE
+    Q -->|Local AI| CUT
+    PICK --> PAGE["{icon:logos:streamlit}<b>Your digest</b><br/>Summascribe.py"]
+    T5 --> PAGE
+    PAGE --> OUT[("{icon:tabler:download}<b>Markdown<br/>+ JSON</b>")]
+
+%%include classes.mmd
+    class SRC input
+    class READ,SCORE,PICK,CUT process
+    class Q decision
+    class T5 model
+    class PAGE ui
+    class OUT storage
+    style EX fill:#22C55E14,stroke:#22C55E,stroke-dasharray:4 3
+    style AI fill:#A855F714,stroke:#A855F7,stroke-dasharray:4 3
