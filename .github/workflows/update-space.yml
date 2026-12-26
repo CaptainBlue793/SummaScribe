@@ -27,9 +27,9 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -49,4 +49,9 @@ jobs:
       - name: Upload to Hugging Face
         run: |
           pip install --quiet huggingface_hub==2.8.0
+          # Without this check, a bad token is reported as "Space not found"
+          if ! hf auth whoami; then
+            echo "::error::Hugging Face does not accept HF_TOKEN. Save the token again: it starts with hf_"
+            exit 1
+          fi
           hf upload Scarletta975/SummaScribe space . --repo-type space --commit-message "Update from GitHub ${GITHUB_SHA::7}"
